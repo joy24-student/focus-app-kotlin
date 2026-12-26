@@ -22,4 +22,5 @@
     <string name="card_audio_title">🎵 Custom MP3 Player</string>
     <string name="notification_channel_id">focus_mood_channel</string>
     <string name="notification_channel_name">Focus Mood Timer Alerts</string>
+    <string name="accessibility_desc">Focus mode-এ allowed ৫টা app ছাড়া অন্য app আটকায়, install block করে। কোনো লেখা পড়ে না।</string>
 </resources>
