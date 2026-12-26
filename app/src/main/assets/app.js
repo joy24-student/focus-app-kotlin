@@ -760,11 +760,55 @@ document.addEventListener('DOMContentLoaded', () => {
   const clearAllTracksBtn = document.getElementById('clearAllTracksBtn');
 
   let customTracks = [];
-  try {
-    const savedTracks = localStorage.getItem('fm_custom_tracks');
-    customTracks = savedTracks ? JSON.parse(savedTracks) : [];
-  } catch (e) {
-    customTracks = [];
+
+  // MP3 IndexedDB-তে Blob হিসেবে থাকে (localStorage ~5MB সীমা ছিল, বড় গান ঢুকত না)।
+  // IndexedDB-তে শত শত MB জায়গা পাওয়া যায়, base64-ও লাগে না।
+  const idb = {
+    db: null,
+    open() {
+      return new Promise((resolve, reject) => {
+        if (this.db) return resolve(this.db);
+        const req = indexedDB.open('fm_music', 1);
+        req.onupgradeneeded = () => req.result.createObjectStore('tracks', { keyPath: 'id' });
+        req.onsuccess = () => { this.db = req.result; resolve(this.db); };
+        req.onerror = () => reject(req.error);
+      });
+    },
+    async tx(mode, fn) {
+      const db = await this.open();
+      return new Promise((resolve, reject) => {
+        const t = db.transaction('tracks', mode);
+        const req = fn(t.objectStore('tracks'));
+        t.oncomplete = () => resolve(req && req.result);
+        t.onerror = () => reject(t.error);
+      });
+    },
+    put(track) { return this.tx('readwrite', st => st.put(track)); },
+    del(id) { return this.tx('readwrite', st => st.delete(id)); },
+    clear() { return this.tx('readwrite', st => st.clear()); },
+    all() { return this.tx('readonly', st => st.getAll()); }
+  };
+
+  async function loadCustomTracks() {
+    try {
+      const rows = await idb.all();
+      customTracks = (rows || []).sort((a, b) => (a.addedAt || 0) - (b.addedAt || 0))
+        .map(r => ({ ...r, data: URL.createObjectURL(r.blob) }));
+    } catch (e) { customTracks = []; }
+    // পুরনো localStorage-এর গান থাকলে IndexedDB-তে তুলে জায়গা খালি করো
+    try {
+      const old = JSON.parse(localStorage.getItem('fm_custom_tracks') || '[]');
+      for (const t of old) {
+        if (!t.data) continue;
+        const blob = await (await fetch(t.data)).blob();
+        const row = { id: t.id, name: t.name, size: t.size, bytes: blob.size,
+                      addedAt: t.addedAt || Date.now(), blob };
+        await idb.put(row);
+        customTracks.push({ ...row, data: URL.createObjectURL(blob) });
+      }
+      if (old.length) localStorage.removeItem('fm_custom_tracks');
+    } catch (e) {}
+    renderPlaylist();
   }
 
   let currentTrackId = localStorage.getItem('fm_active_track_id') || null;
@@ -797,12 +841,8 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   function calculateStorageUsage() {
-    let totalChars = 0;
-    try {
-      const saved = localStorage.getItem('fm_custom_tracks') || '';
-      totalChars = saved.length;
-    } catch (e) {}
-    return formatBytes(totalChars);
+    const total = customTracks.reduce((sum, t) => sum + (t.bytes || 0), 0);
+    return formatBytes(total);
   }
 
   function updateStorageBadge() {
@@ -811,21 +851,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   }
 
-  function saveCustomTracks() {
-    try {
-      localStorage.setItem('fm_custom_tracks', JSON.stringify(customTracks));
-      updateStorageBadge();
-      return true;
-    } catch (e) {
-      console.error('LocalStorage save error:', e);
-      if (e.name === 'QuotaExceededError' || e.code === 22) {
-        showToast('⚠️ Storage limit reached! Browser localStorage allows ~5MB. Delete an existing song or upload a smaller audio file.');
-      } else {
-        showToast('⚠️ Could not save song to localStorage.');
-      }
-      return false;
-    }
-  }
+  function saveCustomTracks() { updateStorageBadge(); return true; }
 
   function getCurrentTrackIndex() {
     return customTracks.findIndex(t => String(t.id) === String(currentTrackId));
@@ -983,6 +1009,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     customTracks = customTracks.filter(t => String(t.id) !== String(trackId));
+    idb.del(trackId).catch(() => {});
     saveCustomTracks();
 
     if (isCurrent) {
@@ -1025,61 +1052,38 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   }
 
-  // File Upload Processing
+  // File Upload Processing — Blob সরাসরি IndexedDB-তে, বড় file-ও চলবে
   if (mp3FileInput) {
-    mp3FileInput.addEventListener('change', (e) => {
+    mp3FileInput.addEventListener('change', async (e) => {
       const files = Array.from(e.target.files);
       if (!files || files.length === 0) return;
-
-      let processed = 0;
       let addedCount = 0;
-      let hadQuotaError = false;
-
-      files.forEach(file => {
-        const reader = new FileReader();
-        reader.onload = (event) => {
-          processed++;
-          const base64Data = event.target.result;
-          const newTrack = {
+      for (const file of files) {
+        try {
+          const row = {
             id: 'track_' + Date.now() + '_' + Math.floor(Math.random() * 100000),
             name: file.name,
             size: formatBytes(file.size),
-            data: base64Data,
-            addedAt: Date.now()
+            bytes: file.size,
+            addedAt: Date.now(),
+            blob: file
           };
-
-          customTracks.push(newTrack);
-          const saved = saveCustomTracks();
-          if (saved) {
-            addedCount++;
-            if (!currentTrackId) {
-              currentTrackId = newTrack.id;
-              localStorage.setItem('fm_active_track_id', currentTrackId);
-            }
-          } else {
-            customTracks.pop(); // Revert
-            hadQuotaError = true;
+          await idb.put(row);
+          customTracks.push({ ...row, data: URL.createObjectURL(file) });
+          addedCount++;
+          if (!currentTrackId) {
+            currentTrackId = row.id;
+            localStorage.setItem('fm_active_track_id', currentTrackId);
           }
-
-          if (processed === files.length) {
-            renderPlaylist();
-            mp3FileInput.value = '';
-            if (addedCount > 0) {
-              showToast(`🎵 Uploaded ${addedCount} song${addedCount > 1 ? 's' : ''}! Saved in localStorage.`);
-            }
-            if (hadQuotaError) {
-              showToast('⚠️ Storage limit reached (~5MB in browser localStorage). Could not store all songs.');
-            }
-          }
-        };
-
-        reader.onerror = () => {
-          processed++;
-          showToast(`⚠️ Error reading ${file.name}`);
-        };
-
-        reader.readAsDataURL(file);
-      });
+        } catch (err) {
+          showToast('⚠️ ' + file.name + ' save হয়নি: ' + (err && err.message ? err.message : err));
+        }
+      }
+      renderPlaylist();
+      mp3FileInput.value = '';
+      if (addedCount > 0) {
+        showToast(`🎵 Uploaded ${addedCount} song${addedCount > 1 ? 's' : ''}!`);
+      }
     });
   }
 
@@ -1138,13 +1142,14 @@ document.addEventListener('DOMContentLoaded', () => {
   // Clear all tracks
   if (clearAllTracksBtn) {
     clearAllTracksBtn.addEventListener('click', () => {
-      if (confirm('Are you sure you want to remove all uploaded songs from localStorage?')) {
+      if (confirm('Are you sure you want to remove all uploaded songs?')) {
         if (customAudioElement) {
           customAudioElement.pause();
           customAudioElement.removeAttribute('src');
         }
         customTracks = [];
         currentTrackId = null;
+        idb.clear().catch(() => {});
         localStorage.removeItem('fm_custom_tracks');
         localStorage.removeItem('fm_active_track_id');
         renderPlaylist();
@@ -1517,4 +1522,5 @@ document.addEventListener('DOMContentLoaded', () => {
   updateDisplay();
   updateNotificationUI();
   renderPlaylist();
+  loadCustomTracks();
 });

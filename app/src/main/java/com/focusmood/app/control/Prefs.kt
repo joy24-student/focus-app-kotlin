@@ -44,4 +44,27 @@ object Prefs {
     fun installBlockOn(ctx: Context) = sp(ctx).getBoolean("install_block", false)
     fun setInstallBlock(ctx: Context, v: Boolean) =
         sp(ctx).edit().putBoolean("install_block", v).apply()
+
+    fun reelsBlockOn(ctx: Context) = sp(ctx).getBoolean("reels_block", false)
+    fun setReelsBlock(ctx: Context, v: Boolean) =
+        sp(ctx).edit().putBoolean("reels_block", v).apply()
+
+    // AI chat — key Joy নিজে বসাবে, hardcode নয়
+    fun aiProvider(ctx: Context) = sp(ctx).getString("ai_provider", "gemini") ?: "gemini"
+    fun setAiProvider(ctx: Context, v: String) =
+        sp(ctx).edit().putString("ai_provider", v).apply()
+    fun geminiKey(ctx: Context) = sp(ctx).getString("gemini_key", "") ?: ""
+    fun setGeminiKey(ctx: Context, v: String) =
+        sp(ctx).edit().putString("gemini_key", v.trim()).apply()
+    fun geminiModel(ctx: Context) =
+        sp(ctx).getString("gemini_model", "gemini-2.5-flash") ?: "gemini-2.5-flash"
+    fun setGeminiModel(ctx: Context, v: String) =
+        sp(ctx).edit().putString("gemini_model", v.trim()).apply()
+    fun openRouterKey(ctx: Context) = sp(ctx).getString("openrouter_key", "") ?: ""
+    fun setOpenRouterKey(ctx: Context, v: String) =
+        sp(ctx).edit().putString("openrouter_key", v.trim()).apply()
+    fun openRouterModel(ctx: Context) =
+        sp(ctx).getString("openrouter_model", "openai/gpt-4o-mini") ?: "openai/gpt-4o-mini"
+    fun setOpenRouterModel(ctx: Context, v: String) =
+        sp(ctx).edit().putString("openrouter_model", v.trim()).apply()
 }

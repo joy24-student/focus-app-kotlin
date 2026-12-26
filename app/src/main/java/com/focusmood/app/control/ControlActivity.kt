@@ -132,6 +132,12 @@ class ControlActivity : Activity() {
             setTextColor(Color.WHITE); isChecked = Prefs.installBlockOn(this@ControlActivity)
             setOnCheckedChangeListener { _, v -> Prefs.setInstallBlock(this@ControlActivity, v) }
         }; root.addView(installBlock)
+        val reelsBlock = CheckBox(this).apply {
+            text = "Reels blocker (Instagram/Facebook Reels + YouTube Shorts আটকাবে)"
+            setTextColor(Color.WHITE); isChecked = Prefs.reelsBlockOn(this@ControlActivity)
+            setOnCheckedChangeListener { _, v -> Prefs.setReelsBlock(this@ControlActivity, v) }
+        }; root.addView(reelsBlock)
+        note("Reels blocker-এর জন্য Accessibility permission লাগবে। App update-এ মাঝে মাঝে মিস হতে পারে।")
         btn("Porn site block চালু (VPN filter)") {
             val prep = VpnService.prepare(this)
             if (prep != null) startActivityForResult(prep, 2001)
@@ -161,6 +167,54 @@ class ControlActivity : Activity() {
             if (t.isNotEmpty()) bg { ApiClient.sendChat(this, t); loadChat(); "পাঠানো হয়েছে" }
         }
         btn("Chat refresh") { loadChat() }
+
+        title("AI Chat — Gemini / OpenRouter")
+        note("Key তুমি নিজে বসাবে, phone-এই থাকে। কোন provider ব্যবহার হবে বেছে নাও।")
+        val providerLabel = note("Provider: ${Prefs.aiProvider(this)}")
+        btn("Gemini ব্যবহার করো") {
+            Prefs.setAiProvider(this, "gemini"); providerLabel.text = "Provider: gemini"
+        }
+        btn("OpenRouter ব্যবহার করো") {
+            Prefs.setAiProvider(this, "openrouter"); providerLabel.text = "Provider: openrouter"
+        }
+        val geminiKeyField = field("Gemini API key (নিজের)", Prefs.geminiKey(this), password = true)
+        val geminiModelField = field("Gemini model", Prefs.geminiModel(this))
+        val orKeyField = field("OpenRouter API key (নিজের)", Prefs.openRouterKey(this), password = true)
+        val orModelField = field("OpenRouter model", Prefs.openRouterModel(this))
+        btn("AI setting save") {
+            Prefs.setGeminiKey(this, geminiKeyField.text.toString())
+            Prefs.setGeminiModel(this, geminiModelField.text.toString())
+            Prefs.setOpenRouterKey(this, orKeyField.text.toString())
+            Prefs.setOpenRouterModel(this, orModelField.text.toString())
+            toast("AI setting save হয়েছে")
+        }
+        val aiBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        root.addView(aiBox)
+        val aiHistory = mutableListOf<AiChat.Msg>()
+        fun aiLine(who: String, text: String) {
+            aiBox.addView(TextView(this).apply {
+                this.text = "$who: $text"; setTextColor(Color.WHITE); textSize = 15f
+                setPadding(0, 4, 0, 4)
+            })
+        }
+        val aiField = field("AI-কে message লেখো", "")
+        btn("AI-কে পাঠাও") {
+            val t = aiField.text.toString().trim()
+            if (t.isNotEmpty()) {
+                aiField.setText("")
+                aiLine("তুমি", t)
+                aiHistory.add(AiChat.Msg("user", t))
+                thread {
+                    try {
+                        val reply = AiChat.send(this, aiHistory.toList())
+                        aiHistory.add(AiChat.Msg("model", reply))
+                        runOnUiThread { aiLine(Prefs.aiProvider(this), reply) }
+                    } catch (e: Exception) {
+                        runOnUiThread { aiLine("Error", e.message ?: "হয়নি") }
+                    }
+                }
+            }
+        }
 
         title("Habit + Screentime")
         btn("আজকের check-in (পড়াশোনা)") {
