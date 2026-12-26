@@ -6,6 +6,9 @@ import android.app.TimePickerDialog
 import android.content.ComponentName
 import android.content.Intent
 import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
+import android.view.Gravity
+import android.view.View
 import android.net.Uri
 import android.net.VpnService
 import android.os.Build
@@ -31,6 +34,7 @@ import kotlin.concurrent.thread
 class ControlActivity : Activity() {
 
     private lateinit var root: LinearLayout
+    private lateinit var current: LinearLayout
     private lateinit var status: TextView
     private lateinit var taskBox: LinearLayout
     private lateinit var chatBox: LinearLayout
@@ -42,9 +46,10 @@ class ControlActivity : Activity() {
         val scroll = ScrollView(this)
         root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(36, 36, 36, 60)
-            setBackgroundColor(Color.parseColor("#0b1712"))
+            setPadding(dp(18), dp(20), dp(18), dp(32))
+            setBackgroundColor(Color.parseColor("#0E1512"))
         }
+        current = root
         scroll.addView(root)
         setContentView(scroll)
         build()
@@ -52,27 +57,76 @@ class ControlActivity : Activity() {
 
     override fun onResume() { super.onResume(); refreshPerms(); refreshFocusLabel() }
 
-    // ---------- ছোট helper ----------
-    private fun title(t: String) = TextView(this).apply {
-        text = t; textSize = 19f; setTextColor(Color.WHITE)
-        setPadding(0, 36, 0, 10)
-    }.also { root.addView(it) }
+    // ---------- ছোট helper (clean card design) ----------
+    private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
+
+    private fun rounded(bg: String, stroke: String? = null, radius: Int = 16) =
+        GradientDrawable().apply {
+            setColor(Color.parseColor(bg)); cornerRadius = dp(radius).toFloat()
+            if (stroke != null) setStroke(dp(1), Color.parseColor(stroke))
+        }
+
+    /** প্রতিটা section একটা আলাদা card — পরিষ্কার ভাগ, সুন্দর spacing। */
+    private fun title(t: String): TextView {
+        val card = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = rounded("#16211B", "#24352B", 20)
+            setPadding(dp(18), dp(16), dp(18), dp(18))
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(14) }
+        }
+        root.addView(card)
+        current = card
+        return TextView(this).apply {
+            text = t; textSize = 16f; setTextColor(Color.WHITE)
+            typeface = android.graphics.Typeface.DEFAULT_BOLD
+            setPadding(0, 0, 0, dp(10))
+        }.also { card.addView(it) }
+    }
+
+    private fun header(t: String, sub: String) {
+        current = root
+        root.addView(TextView(this).apply {
+            text = t; textSize = 26f; setTextColor(Color.WHITE)
+            typeface = android.graphics.Typeface.DEFAULT_BOLD
+        })
+        root.addView(TextView(this).apply {
+            text = sub; textSize = 13f
+            setTextColor(Color.parseColor("#9DB8A8"))
+            setPadding(0, dp(4), 0, dp(2))
+        })
+    }
 
     private fun note(t: String) = TextView(this).apply {
-        text = t; textSize = 13f; setTextColor(Color.parseColor("#9db8a8"))
-    }.also { root.addView(it) }
+        text = t; textSize = 13f; setTextColor(Color.parseColor("#9DB8A8"))
+        setPadding(0, dp(4), 0, dp(4))
+    }.also { current.addView(it) }
 
-    private fun btn(t: String, parent: ViewGroup = root, onClick: () -> Unit) =
-        Button(this).apply { text = t; setOnClickListener { onClick() } }
-            .also { parent.addView(it) }
+    private fun btn(t: String, parent: ViewGroup = current, onClick: () -> Unit) =
+        Button(this).apply {
+            text = t; isAllCaps = false; textSize = 14f
+            setTextColor(Color.WHITE)
+            background = rounded("#1E3A2B", "#2E5A41", 14)
+            setPadding(dp(14), dp(10), dp(14), dp(10))
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(8) }
+            setOnClickListener { onClick() }
+        }.also { parent.addView(it) }
 
     private fun field(hint: String, value: String, password: Boolean = false) =
         EditText(this).apply {
             this.hint = hint; setText(value); setTextColor(Color.WHITE)
-            setHintTextColor(Color.GRAY)
+            setHintTextColor(Color.parseColor("#6E8578")); textSize = 14f
+            background = rounded("#0F1A14", "#24352B", 12)
+            setPadding(dp(14), dp(12), dp(14), dp(12))
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(8) }
             if (password) inputType =
                 InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
-        }.also { root.addView(it) }
+        }.also { current.addView(it) }
 
     private fun toast(m: String) = runOnUiThread {
         Toast.makeText(this, m, Toast.LENGTH_SHORT).show()
@@ -83,9 +137,15 @@ class ControlActivity : Activity() {
         toast(msg)
     }
 
+    /** package name নয়, app-এর আসল নাম। */
+    private fun appLabel(pkg: String): String = try {
+        packageManager.getApplicationLabel(
+            packageManager.getApplicationInfo(pkg, 0)).toString()
+    } catch (e: Exception) { pkg.substringAfterLast('.') }
+
     // ---------- screen ----------
     private fun build() {
-        title("Muse Control")
+        header("Muse Control", "Focus, block, task, chat — সব এক জায়গায়")
         status = note("")
 
         title("Server")
@@ -114,7 +174,7 @@ class ControlActivity : Activity() {
 
         title("Permission (তুমি নিজে দেবে)")
         permBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        root.addView(permBox)
+        current.addView(permBox)
 
         title("Focus Mode — সর্বোচ্চ ৫টা app")
         focusLabel = note("")
@@ -136,19 +196,19 @@ class ControlActivity : Activity() {
         title("Block")
         val appBlock = CheckBox(this).apply {
             text = "App block (focus-এ allowed ছাড়া সব বন্ধ)"
-            setTextColor(Color.WHITE); isChecked = Prefs.appBlockOn(this@ControlActivity)
+            setTextColor(Color.WHITE); setPadding(0, dp(8), 0, dp(8)); isChecked = Prefs.appBlockOn(this@ControlActivity)
             setOnCheckedChangeListener { _, v -> Prefs.setAppBlock(this@ControlActivity, v) }
-        }; root.addView(appBlock)
+        }; current.addView(appBlock)
         val installBlock = CheckBox(this).apply {
             text = "Install block (আংশিক — installer খুললেই home)"
-            setTextColor(Color.WHITE); isChecked = Prefs.installBlockOn(this@ControlActivity)
+            setTextColor(Color.WHITE); setPadding(0, dp(8), 0, dp(8)); isChecked = Prefs.installBlockOn(this@ControlActivity)
             setOnCheckedChangeListener { _, v -> Prefs.setInstallBlock(this@ControlActivity, v) }
-        }; root.addView(installBlock)
+        }; current.addView(installBlock)
         val reelsBlock = CheckBox(this).apply {
             text = "Reels blocker (Instagram/Facebook Reels + YouTube Shorts আটকাবে)"
-            setTextColor(Color.WHITE); isChecked = Prefs.reelsBlockOn(this@ControlActivity)
+            setTextColor(Color.WHITE); setPadding(0, dp(8), 0, dp(8)); isChecked = Prefs.reelsBlockOn(this@ControlActivity)
             setOnCheckedChangeListener { _, v -> Prefs.setReelsBlock(this@ControlActivity, v) }
-        }; root.addView(reelsBlock)
+        }; current.addView(reelsBlock)
         note("Reels blocker-এর জন্য Accessibility permission লাগবে। App update-এ মাঝে মাঝে মিস হতে পারে।")
         btn("Porn site block চালু (VPN filter)") {
             val prep = VpnService.prepare(this)
@@ -162,7 +222,7 @@ class ControlActivity : Activity() {
 
         title("Tasklist (Muse বানাতে পারে)")
         taskBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        root.addView(taskBox)
+        current.addView(taskBox)
         val taskField = field("নতুন task", "")
         btn("Task যোগ করো") {
             val t = taskField.text.toString().trim()
@@ -172,7 +232,7 @@ class ControlActivity : Activity() {
 
         title("Muse-এর সাথে Chat")
         chatBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        root.addView(chatBox)
+        current.addView(chatBox)
         val chatField = field("Message লেখো", "")
         btn("পাঠাও") {
             val t = chatField.text.toString().trim()
@@ -201,7 +261,7 @@ class ControlActivity : Activity() {
             toast("AI setting save হয়েছে")
         }
         val aiBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        root.addView(aiBox)
+        current.addView(aiBox)
         val aiHistory = mutableListOf<AiChat.Msg>()
         fun aiLine(who: String, text: String) {
             aiBox.addView(TextView(this).apply {
@@ -266,9 +326,32 @@ class ControlActivity : Activity() {
         if (!::permBox.isInitialized) return
         permBox.removeAllViews()
         fun row(label: String, ok: Boolean, intent: Intent) {
-            btn("$label — ${if (ok) "দেওয়া আছে ✅" else "দাও ❌"}", permBox) {
-                try { startActivity(intent) } catch (e: Exception) { toast("Settings খুলল না") }
+            val r = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                background = rounded("#0F1A14", "#24352B", 12)
+                setPadding(dp(14), dp(12), dp(14), dp(12))
+                layoutParams = LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(8) }
+                setOnClickListener {
+                    try { startActivity(intent) }
+                    catch (e: Exception) { toast("Settings খুলল না") }
+                }
             }
+            r.addView(TextView(this).apply {
+                text = label; textSize = 14f; setTextColor(Color.WHITE)
+                layoutParams = LinearLayout.LayoutParams(0,
+                    ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+            })
+            r.addView(TextView(this).apply {
+                text = if (ok) "চালু" else "বন্ধ"
+                textSize = 12f
+                setTextColor(Color.parseColor(if (ok) "#7BE3A8" else "#FF9D8A"))
+                background = rounded(if (ok) "#173325" else "#3A211B", null, 999)
+                setPadding(dp(12), dp(4), dp(12), dp(4))
+            })
+            permBox.addView(r)
         }
         row("Usage Access (screentime)", ScreenTime.hasUsageAccess(this),
             Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
@@ -279,7 +362,6 @@ class ControlActivity : Activity() {
                 Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,
                     Uri.parse("package:$packageName"))
             else Intent(Settings.ACTION_SETTINGS))
-        note("VPN permission porn block চালুর সময় phone নিজে চাইবে।")
     }
 
     private fun isAccessibilityOn(): Boolean {
@@ -294,8 +376,9 @@ class ControlActivity : Activity() {
     private fun refreshFocusLabel() {
         if (!::focusLabel.isInitialized) return
         val apps = Prefs.allowedApps(this)
-        focusLabel.text = "Focus: ${if (Prefs.focusActive(this)) "চালু" else "বন্ধ"} · " +
-            "allowed ${apps.size}/৫: ${apps.joinToString(", ")}"
+        focusLabel.text = "Focus ${if (Prefs.focusActive(this)) "চালু 🟢" else "বন্ধ"} · " +
+            "allowed ${apps.size}/৫" +
+            if (apps.isEmpty()) "" else "\n" + apps.joinToString("  ·  ") { appLabel(it) }
     }
 
     private fun pickApps() {

@@ -57,21 +57,7 @@ class MainActivity : Activity() {
                 loadWithOverviewMode = true
             }
 
-            webViewClient = object : WebViewClient() {
-                override fun onPageFinished(view: WebView?, url: String?) {
-                    super.onPageFinished(view, url)
-                    // Muse Control screen খোলার ছোট button
-                    view?.evaluateJavascript(
-                        "(function(){if(document.getElementById('museCtl'))return;" +
-                        "var b=document.createElement('button');b.id='museCtl';" +
-                        "b.textContent='Muse Control';" +
-                        "b.style.cssText='position:fixed;right:12px;bottom:12px;z-index:9999;" +
-                        "background:#1d3a2a;color:#fff;border:1px solid #3a6b4f;" +
-                        "border-radius:20px;padding:10px 16px;font-size:14px';" +
-                        "b.onclick=function(){AndroidBridge.openControl()};" +
-                        "document.body.appendChild(b);})()", null)
-                }
-            }
+            webViewClient = WebViewClient()
 
             webChromeClient = object : WebChromeClient() {
                 override fun onShowFileChooser(
@@ -234,6 +220,27 @@ class MainActivity : Activity() {
         @JavascriptInterface
         fun toggleFullscreen() {
             activity.toggleFullscreen()
+        }
+
+        @JavascriptInterface
+        fun openChat() {
+            activity.startActivity(
+                Intent(activity, com.focusmood.app.control.ChatActivity::class.java))
+        }
+
+        /** আজকের মোট screentime মিনিটে; Usage Access না থাকলে -1। */
+        @JavascriptInterface
+        fun getScreenTimeMinutes(): Int {
+            return try {
+                if (!com.focusmood.app.control.ScreenTime.hasUsageAccess(activity)) -1
+                else {
+                    val items = com.focusmood.app.control.ScreenTime.today(activity)
+                    var sec = 0
+                    for (i in 0 until items.length())
+                        sec += items.getJSONObject(i).optInt("seconds", 0)
+                    sec / 60
+                }
+            } catch (e: Exception) { -1 }
         }
 
         @JavascriptInterface

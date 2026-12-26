@@ -250,6 +250,17 @@
         </section>
       </div>
 
+      <!-- TAB: MORE / 50+ FEATURES -->
+      <div id="tabMoreView" class="tab-view-container hidden">
+        <div class="card">
+          <h3>✨ Features</h3>
+          <p style="opacity:.75;font-size:.9rem">Habit, study, health — সব ছোট tool এক জায়গায়। খুঁজতে নাম লেখো।</p>
+          <input type="search" id="featureSearch" placeholder="Feature খুঁজো… যেমন water, exam, CGPA"
+            style="width:100%;padding:12px;border-radius:12px;margin:10px 0">
+          <div id="featuresGrid"></div>
+        </div>
+      </div>
+
       <!-- TAB 2: HISTORY VIEW -->
       <div id="tabHistoryView" class="tab-view-container hidden">
         <div class="card daily-tracker-card full-history-card">
@@ -284,6 +295,14 @@
             <div class="hist-stat-box">
               <span class="hist-stat-num" id="histAllTimeMinutes">0m</span>
               <span class="hist-stat-lbl">All-Time Total</span>
+            </div>
+            <div class="hist-stat-box">
+              <span class="hist-stat-num" id="histTaskDone">0/0</span>
+              <span class="hist-stat-lbl">Task Done</span>
+            </div>
+            <div class="hist-stat-box">
+              <span class="hist-stat-num" id="histScreenTime">—</span>
+              <span class="hist-stat-lbl">আজকের Screentime</span>
             </div>
           </div>
 
@@ -367,7 +386,7 @@
       </div>
     </div>
 
-    <!-- Two-Tab Fixed Bottom Navigation Bar -->
+    <!-- Four-Tab Fixed Bottom Navigation Bar: Home / History / Chat / Muse -->
     <nav class="app-bottom-nav">
       <button type="button" class="bottom-nav-tab active" data-tab="home" id="navTabHome" aria-label="Home Workspace">
         <span class="nav-tab-icon">🏠</span>
@@ -377,9 +396,22 @@
         <span class="nav-tab-icon">📊</span>
         <span class="nav-tab-label">History</span>
       </button>
+      <button type="button" class="bottom-nav-tab" id="navTabMore" aria-label="আরও Features">
+        <span class="nav-tab-icon">✨</span>
+        <span class="nav-tab-label">More</span>
+      </button>
+      <button type="button" class="bottom-nav-tab" id="navTabChat" aria-label="Muse-এর সাথে Chat">
+        <span class="nav-tab-icon">💬</span>
+        <span class="nav-tab-label">Chat</span>
+      </button>
+      <button type="button" class="bottom-nav-tab" id="navTabControl" aria-label="Muse Control">
+        <span class="nav-tab-icon">🎛️</span>
+        <span class="nav-tab-label">Muse</span>
+      </button>
     </nav>
   </div>
 
   <script src="app.js"></script>
+  <script src="features.js"></script>
 </body>
 </html>

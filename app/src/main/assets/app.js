@@ -206,6 +206,24 @@ document.addEventListener('DOMContentLoaded', () => {
     if (histTodaySessions) histTodaySessions.textContent = todayData.sessions;
     if (histTodayMinutes) histTodayMinutes.textContent = `${todayData.minutes}m`;
     if (histAllTimeMinutes) histAllTimeMinutes.textContent = `${totalMinutesFocused}m`;
+    const histTaskDone = document.getElementById('histTaskDone');
+    if (histTaskDone) {
+      try {
+        const saved = JSON.parse(localStorage.getItem('fm_todo_tasks') || '[]');
+        histTaskDone.textContent = `${saved.filter(t => t.completed).length}/${saved.length}`;
+      } catch (e) { histTaskDone.textContent = '0/0'; }
+    }
+    const histScreenTime = document.getElementById('histScreenTime');
+    if (histScreenTime) {
+      let mins = -1;
+      try {
+        if (window.AndroidBridge && AndroidBridge.getScreenTimeMinutes) {
+          mins = AndroidBridge.getScreenTimeMinutes();
+        }
+      } catch (e) { mins = -1; }
+      histScreenTime.textContent = mins < 0 ? '—' :
+        (mins >= 60 ? `${Math.floor(mins / 60)}h ${mins % 60}m` : `${mins}m`);
+    }
 
     const streak = calculateStreak(history);
     if (streakBadge) {
@@ -1478,6 +1496,10 @@ document.addEventListener('DOMContentLoaded', () => {
   const tabHistoryView = document.getElementById('tabHistoryView');
 
   function switchAppTab(targetTab) {
+    const moreView = document.getElementById('tabMoreView');
+    if (moreView) { moreView.classList.add('hidden'); moreView.classList.remove('active'); }
+    const moreTab = document.getElementById('navTabMore');
+    if (moreTab) moreTab.classList.remove('active');
     if (targetTab === 'home') {
       if (navTabHome) navTabHome.classList.add('active');
       if (navTabHistory) navTabHistory.classList.remove('active');
@@ -1511,6 +1533,18 @@ document.addEventListener('DOMContentLoaded', () => {
   }
   if (navTabHistory) {
     navTabHistory.addEventListener('click', () => switchAppTab('history'));
+  }
+  const navTabChat = document.getElementById('navTabChat');
+  if (navTabChat) {
+    navTabChat.addEventListener('click', () => {
+      if (window.AndroidBridge && AndroidBridge.openChat) AndroidBridge.openChat();
+    });
+  }
+  const navTabControl = document.getElementById('navTabControl');
+  if (navTabControl) {
+    navTabControl.addEventListener('click', () => {
+      if (window.AndroidBridge && AndroidBridge.openControl) AndroidBridge.openControl();
+    });
   }
 
   // --------------------------------------------------------------------------
