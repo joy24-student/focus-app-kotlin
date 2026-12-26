@@ -38,6 +38,16 @@ object ApiClient {
         return read(c)
     }
 
+    /** Pairing code দিয়ে token এনে save করে। Code admin page থেকে Joy নিজে দেখবে। */
+    fun redeemPairing(ctx: Context, code: String): Boolean {
+        val o = JSONObject(post(ctx, "/api/pair/redeem",
+            JSONObject().put("code", code.trim())))
+        val t = o.optString("token")
+        if (t.isEmpty()) return false
+        Prefs.setToken(ctx, t)
+        return true
+    }
+
     fun health(ctx: Context): Boolean = try {
         JSONObject(get(ctx, "/api/health")).optBoolean("ok")
     } catch (e: Exception) { false }

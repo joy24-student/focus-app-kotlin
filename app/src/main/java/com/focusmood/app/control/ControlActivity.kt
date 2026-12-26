@@ -90,7 +90,19 @@ class ControlActivity : Activity() {
 
         title("Server")
         val urlField = field("Server URL", Prefs.serverUrl(this))
-        val tokenField = field("Token (Joy নিজে বসাবে)", Prefs.token(this), password = true)
+        note("Token লাগবে না — browser-এ swapnofilx.duckdns.org/focus-api/pair খোলো " +
+            "(Admin login থাকতে হবে), ৬ সংখ্যার code এখানে বসাও।")
+        val pairField = field("Pairing code (৬ সংখ্যা)", "")
+        btn("Code দিয়ে connect করো") {
+            Prefs.setServerUrl(this, urlField.text.toString())
+            val code = pairField.text.toString().trim()
+            bg {
+                if (code.length == 6 && ApiClient.redeemPairing(this, code))
+                    "Connect হয়ে গেছে ✅ এখন task/chat sync হবে"
+                else "Code হয়নি ❌ নতুন code নিয়ে আবার দাও"
+            }
+        }
+        val tokenField = field("Token (সাধারণত লাগবে না)", Prefs.token(this), password = true)
         btn("Save + Test") {
             Prefs.setServerUrl(this, urlField.text.toString())
             Prefs.setToken(this, tokenField.text.toString())
